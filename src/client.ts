@@ -1,5 +1,5 @@
-import type {Static,TSchema} from 'typebox';
-import {NOT_COVERED,kindsAnswer,notCoveredAnswer,readAnswer,routesAnswer,shopsAnswer,type Failure} from './answers.js';
+import type {Static} from 'typebox';
+import {NOT_COVERED,TERMS_NOTICE,kindsReply,readAnswer,routesReply,shopsReply,type Failure,type kindsAnswer,type notCoveredAnswer,type routesAnswer,type shopsAnswer} from './answers.js';
 import {ShopGuideInputError,countryFrom,kindFrom,shopsFrom} from './input.js';
 
 export const DEFAULT_BASE_URL='https://agentshopguide.com';
@@ -64,12 +64,25 @@ class AnswerCache{
   }
 }
 
+/** The list of shops, only when it is about the kind and the country that were asked for. */
+function shopsAbout(kind:string,country:string|undefined,body:string):Static<typeof shopsReply>|undefined{
+  const reply=readAnswer(shopsReply,body);
+  return reply?.kind===kind&&(country===undefined||reply.country===country)?reply:undefined;
+}
+
+/** One route for each shop asked about and for no other. A shop the reply has no usable route for is unknown. */
+function routesFor(shops:readonly string[],body:string):Static<typeof routesReply>|undefined{
+  const reply=readAnswer(routesReply,body),known=new Map(reply?.routes.map(route=>[route.shop,route]));
+  if(!reply||!shops.some(shop=>known.has(shop)))return undefined;
+  return {...reply,routes:shops.map(shop=>known.get(shop)??{shop,use:'unknown',measured:[]})};
+}
+
 /** Asks the public AgentShopGuide API: one request per question, never a retry. Sends only the kind and country, or the host names. */
 export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:ClientOptions):ShopGuideClient{
   const cache=new AnswerCache(now);
-  async function ask<T extends TSchema>(path:string,schema:T,signal?:AbortSignal):Promise<Static<T>|Failure>{
+  async function ask<T extends object>(path:string,read:(body:string)=>T|undefined,signal?:AbortSignal):Promise<(T&{terms:typeof TERMS_NOTICE})|Failure>{
     const url=`${serviceBase(baseUrl)}/api/v1/${path}`,kept=cache.get(url);
-    if(kept!==undefined)return kept as Static<T>;
+    if(kept!==undefined)return kept as T&{terms:typeof TERMS_NOTICE};
     const deadline=AbortSignal.timeout(timeoutMs);
     let http:HttpAnswer;
     try{
@@ -80,8 +93,9 @@ export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:Cli
     }
     if(http.status===429)return failed('limit_reached');
     if(http.status===400&&path.startsWith('shops?'))return failed('unknown_kind');
-    const answer=http.status===200?readAnswer(schema,http.body):undefined;
-    if(answer===undefined)return failed('no_answer');
+    const reply=http.status===200?read(http.body):undefined;
+    if(reply===undefined)return failed('no_answer');
+    const answer={...reply,terms:TERMS_NOTICE} as const;
     cache.set(url,answer);
     return answer;
   }
@@ -89,13 +103,16 @@ export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:Cli
     async shops(input,signal){
       try{
         const kind=kindFrom(input),country=countryFrom(input);
-        if(kind===undefined)return await ask('kinds',kindsAnswer,signal);
-        const answer=await ask(`shops?kind=${kind}${country?`&country=${country}`:''}`,shopsAnswer,signal);
+        if(kind===undefined)return await ask('kinds',body=>readAnswer(kindsReply,body),signal);
+        const answer=await ask(`shops?kind=${kind}${country?`&country=${country}`:''}`,body=>shopsAbout(kind,country,body),signal);
         return 'covered' in answer&&!answer.covered?{...answer,note:NOT_COVERED}:answer;
       }catch(error){return explained(error);}
     },
     async routes(input,signal){
-      try{return await ask(`routes?shops=${shopsFrom(input).join(',')}`,routesAnswer,signal);}catch(error){return explained(error);}
+      try{
+        const shops=shopsFrom(input);
+        return await ask(`routes?shops=${shops.join(',')}`,body=>routesFor(shops,body),signal);
+      }catch(error){return explained(error);}
     },
   };
 }

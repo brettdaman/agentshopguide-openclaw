@@ -2,7 +2,7 @@
   "id": "agentshopguide",
   "name": "AgentShopGuide",
   "description": "Shopping guide for agents: which shops sell a kind of goods, which of the agent's own tools reads which shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, or the shop host names.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "homepage": "https://agentshopguide.com/",
   "privacyPolicyUrl": "https://agentshopguide.com/feedback-terms.html",
   "termsOfServiceUrl": "https://agentshopguide.com/terms.html",

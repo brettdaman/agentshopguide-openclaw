@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 (29 December 2026)
+
+- The agent no longer sees any text that the service can write freely. The service used to send a line about the terms of use, and that line went to the agent as it was. If someone had taken over the service, they could have put instructions for your agent there. The plugin now ignores that line and gives a fixed sentence of its own.
+- Every other text in an answer must be a value from a fixed list, a date, a country code or a shop's host name. An entry with anything else in it is left out; the rest of the answer still arrives.
+- An answer about another kind of goods, country or shop than the one asked for is not used.
+- The list of kinds shows only kinds that this version of the plugin knows.
+
 ## 0.3.1 (29 December 2026)
 
 - First public version. The code is under the MIT license; the package is named `@brettdaman/agentshopguide`.

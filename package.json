@@ -1,6 +1,6 @@
 {
   "name": "@brettdaman/agentshopguide",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Shopping guide for OpenClaw agents: which shops sell a kind of goods and which tool reads which shop.",
   "keywords": [
     "openclaw",

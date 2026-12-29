@@ -2,8 +2,8 @@
 export const MAX_ROUTE_SHOPS=12;
 const MAX_ECHO=60;
 /** The host names the service accepts; one bad name would make it refuse the whole question. */
-const HOST=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/;
-const MAX_HOST=100;
+export const HOST=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/;
+export const MAX_HOST=100;
 
 /** The agent asked something these tools cannot answer. The message says what to send instead. */
 export class ShopGuideInputError extends Error{
