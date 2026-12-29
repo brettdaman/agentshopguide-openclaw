@@ -1,0 +1,38 @@
+{
+  "id": "agentshopguide",
+  "name": "AgentShopGuide",
+  "description": "Shopping guide for agents: which shops sell a kind of goods, which of the agent's own tools reads which shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, or the shop host names.",
+  "version": "0.3.1",
+  "homepage": "https://agentshopguide.com/",
+  "privacyPolicyUrl": "https://agentshopguide.com/feedback-terms.html",
+  "termsOfServiceUrl": "https://agentshopguide.com/terms.html",
+  "categories": [
+    "web"
+  ],
+  "recommendedPrompts": [
+    "Where can I buy a cordless drill in Belgium?",
+    "Find a spare battery for my robot vacuum and tell me which shops you could not read."
+  ],
+  "skills": [
+    "./skills"
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "type": "string",
+        "description": "Address of the AgentShopGuide service. Default https://agentshopguide.com. Https only, except on this machine."
+      }
+    },
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "agentshopguide_shops",
+      "agentshopguide_routes"
+    ]
+  }
+}

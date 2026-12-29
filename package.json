@@ -1,0 +1,40 @@
+{
+  "name": "@brettdaman/agentshopguide",
+  "version": "0.3.1",
+  "description": "Shopping guide for OpenClaw agents: which shops sell a kind of goods and which tool reads which shop.",
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "shopping",
+    "belgium",
+    "netherlands"
+  ],
+  "homepage": "https://agentshopguide.com/",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "skills",
+    "openclaw.plugin.json",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "typebox": "^1.4.3"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.6"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.6"
+    },
+    "build": {
+      "openclawVersion": "2026.12.6"
+    }
+  }
+}
