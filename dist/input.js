@@ -64,3 +64,17 @@ export function shopsFrom(input) {
         throw new ShopGuideInputError(`${shops.length} shops is too many: send at most ${MAX_ROUTE_SHOPS} per call.`);
     return [...new Set(shops.map(hostOf))];
 }
+/** Most tools one question may name, and the length of a name. */
+export const MAX_TOOLS = 12;
+export const MAX_TOOL_NAME = 40;
+/** The one shop asked about. */
+export const shopFrom = (input) => hostOf(fields(input)['shop']);
+/** The names of the agent's tools as the service takes them. A name it cannot take is shortened or gets a ? for a character, never a reason to refuse. */
+export function toolsFrom(input) {
+    const { tools } = fields(input);
+    if (!Array.isArray(tools))
+        return [];
+    const names = tools.filter(name => typeof name === 'string').flatMap(name => name.split(','))
+        .map(name => name.trim().replace(/[^\w .:/-]/g, '?').slice(0, MAX_TOOL_NAME).trim()).filter(Boolean);
+    return [...new Set(names)].slice(0, MAX_TOOLS);
+}

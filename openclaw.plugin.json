@@ -1,8 +1,8 @@
 {
   "id": "agentshopguide",
   "name": "AgentShopGuide",
-  "description": "Shopping guide for agents: which shops sell a kind of goods, which of the agent's own tools reads which shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, or the shop host names.",
-  "version": "0.3.2",
+  "description": "Shopping guide for agents: which shops sell a kind of goods, which of the agent's own tools reads which shop, how to search one shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, the shop host names, or one shop and the names of the agent's tools.",
+  "version": "0.4.0",
   "homepage": "https://agentshopguide.com/",
   "privacyPolicyUrl": "https://agentshopguide.com/feedback-terms.html",
   "termsOfServiceUrl": "https://agentshopguide.com/terms.html",
@@ -32,7 +32,8 @@
   "contracts": {
     "tools": [
       "agentshopguide_shops",
-      "agentshopguide_routes"
+      "agentshopguide_routes",
+      "agentshopguide_guide"
     ]
   }
 }

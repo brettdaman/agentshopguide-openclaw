@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (31 December 2026)
+
+- New tool `agentshopguide_guide`. It gives the shop file of one shop: how to find products there, what each tool gets there, what the shop's own rules say, and the traps on its pages. If the agent names its tools, the answer leaves out the others. If a name is not recognised, the agent gets the whole file, and the first line says so.
+- The names of the agent's tools are sent to the service, but only with this tool and only when the agent gives them.
+- A shop file has sentences written by us, so it is not limited to fixed words like the other answers (see 0.3.2). The plugin accepts it only as a few short lines about the shop that was asked for, and OpenClaw marks it as content from the network.
+- The guide tells the agent when to ask for a shop file, and allows a snapshot or a script on a page when the shop file says the page needs it. No change to `agentshopguide_shops` and `agentshopguide_routes`.
+
 ## 0.3.2 (29 December 2026)
 
 - The agent no longer sees any text that the service can write freely. The service used to send a line about the terms of use, and that line went to the agent as it was. If someone had taken over the service, they could have put instructions for your agent there. The plugin now ignores that line and gives a fixed sentence of its own.

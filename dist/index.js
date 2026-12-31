@@ -1,13 +1,15 @@
 import { defineToolPlugin } from 'openclaw/plugin-sdk/tool-plugin';
-import { jsonResult } from 'openclaw/plugin-sdk/tool-results';
+import { jsonResult, textResult } from 'openclaw/plugin-sdk/tool-results';
 import { Type } from 'typebox';
-import { failure, kindsAnswer, notCoveredAnswer, routesAnswer, shopsAnswer } from './answers.js';
+import { TERMS_ADDRESS, failure, kindsAnswer, notCoveredAnswer, routesAnswer, shopsAnswer } from './answers.js';
 import { DEFAULT_BASE_URL, createClient } from './client.js';
 import { guardedGet } from './http.js';
-import { MAX_ROUTE_SHOPS } from './input.js';
+import { MAX_ROUTE_SHOPS, MAX_TOOLS, MAX_TOOL_NAME } from './input.js';
+import { GUIDE_DESCRIPTION, TOOLS_DESCRIPTION, shopAnswerText } from './shop-text.js';
 /** Tool names agents see. The shopping guide refers to them by these names. */
 const SHOPS_TOOL = 'agentshopguide_shops';
 const ROUTES_TOOL = 'agentshopguide_routes';
+const GUIDE_TOOL = 'agentshopguide_guide';
 const configSchema = Type.Object({
     baseUrl: Type.Optional(Type.String({ description: `Address of the AgentShopGuide service. Default ${DEFAULT_BASE_URL}. Https only, except on this machine.` })),
 }, { additionalProperties: false });
@@ -37,13 +39,27 @@ const routesTool = {
         shops: Type.Array(Type.String({ maxLength: 2048, description: 'Shop host name without a path.' }), { minItems: 1, maxItems: MAX_ROUTE_SHOPS, description: 'Shop host names, all in one call.' }),
     }, { additionalProperties: false }),
 };
+const guideTool = {
+    name: GUIDE_TOOL,
+    label: 'Shop file of one shop',
+    description: GUIDE_DESCRIPTION,
+    parameters: Type.Object({
+        shop: Type.String({ maxLength: 2048, description: 'Shop host name without a path.' }),
+        tools: Type.Optional(Type.Array(Type.String({ maxLength: MAX_TOOL_NAME }), { maxItems: MAX_TOOLS, description: TOOLS_DESCRIPTION })),
+    }, { additionalProperties: false }),
+};
+/** The shop file as plain text. No answer stays a short JSON answer, as with the other tools. */
+async function guideResult(client, input, signal) {
+    const answer = await client.guide(input, signal);
+    return 'guide' in answer ? textResult(shopAnswerText(answer.guide, answer.asOf, TERMS_ADDRESS, answer.unrecognisedTools), { shop: answer.guide.shop, checked: answer.asOf }) : jsonResult(answer);
+}
 /** OpenClaw then treats the result as content from the network, for example when an agent writes to memory. */
 const network = { resultContentSource: 'network' };
-/** AgentShopGuide: two read-only tools that ask the public AgentShopGuide API. */
+/** AgentShopGuide: three read-only tools that ask the public AgentShopGuide API. */
 export default defineToolPlugin({
     id: 'agentshopguide',
     name: 'AgentShopGuide',
-    description: 'Shopping guide for agents: which shops sell a kind of goods, which of the agent\'s own tools reads which shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, or the shop host names.',
+    description: 'Shopping guide for agents: which shops sell a kind of goods, which of the agent\'s own tools reads which shop, how to search one shop, and when to stop. Asks the AgentShopGuide service; sends only the kind of goods and the country, the shop host names, or one shop and the names of the agent\'s tools.',
     configSchema,
     tools: tool => [
         tool({ ...shopsTool, workspaceAccess: false, factory: context => ({ ...shopsTool, ...network,
@@ -52,5 +68,7 @@ export default defineToolPlugin({
         tool({ ...routesTool, workspaceAccess: false, factory: context => ({ ...routesTool, ...network,
                 outputSchema: Type.Union([routesAnswer, failure]),
                 execute: async (_id, input, signal) => jsonResult(await clientFor(context).routes(input, signal)) }) }),
+        tool({ ...guideTool, workspaceAccess: false, factory: context => ({ ...guideTool, ...network,
+                execute: async (_id, input, signal) => guideResult(clientFor(context), input, signal) }) }),
     ],
 });

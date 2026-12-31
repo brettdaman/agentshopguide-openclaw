@@ -1,6 +1,6 @@
 import type {Static} from 'typebox';
-import {NOT_COVERED,TERMS_NOTICE,kindsReply,readAnswer,routesReply,shopsReply,type Failure,type kindsAnswer,type notCoveredAnswer,type routesAnswer,type shopsAnswer} from './answers.js';
-import {ShopGuideInputError,countryFrom,kindFrom,shopsFrom} from './input.js';
+import {NOT_COVERED,TERMS_NOTICE,kindsReply,readAnswer,readGuide,routesReply,saysUnknownShop,shopsReply,type Failure,type guideReply,type kindsAnswer,type notCoveredAnswer,type routesAnswer,type shopsAnswer} from './answers.js';
+import {ShopGuideInputError,countryFrom,kindFrom,shopFrom,shopsFrom,toolsFrom} from './input.js';
 
 export const DEFAULT_BASE_URL='https://agentshopguide.com';
 const TIMEOUT_MS=10_000;
@@ -10,6 +10,7 @@ const CACHE_ENTRIES=50;
 const FAILURES={
   limit_reached:'The query limit of the shopping guide service is reached. Try again later; do not retry now. Go on with normal web search.',
   unknown_kind:'The shopping guide service does not know this kind of goods. Leave "kind" out to get the list of kinds, or go on with normal web search.',
+  unknown_shop:'unknown_shop: the shopping guide has no file for this shop. Ask agentshopguide_routes which tool reads it, or go on with normal web search.',
   no_answer:'The shopping guide service did not answer; go on with normal web search.',
 } as const;
 const failed=(reason:keyof typeof FAILURES):Failure=>({ok:false,reason,message:FAILURES[reason]});
@@ -26,6 +27,7 @@ export interface ClientOptions{baseUrl?:string|undefined;get:HttpGet;timeoutMs?:
 export interface ShopGuideClient{
   shops(input:unknown,signal?:AbortSignal):Promise<Static<typeof kindsAnswer>|Static<typeof shopsAnswer>|Static<typeof notCoveredAnswer>|Failure>;
   routes(input:unknown,signal?:AbortSignal):Promise<Static<typeof routesAnswer>|Failure>;
+  guide(input:unknown,signal?:AbortSignal):Promise<Static<typeof guideReply>|Failure>;
 }
 
 /** Whether an address points at this machine; only there plain http is accepted. */
@@ -77,7 +79,14 @@ function routesFor(shops:readonly string[],body:string):Static<typeof routesRepl
   return {...reply,routes:shops.map(shop=>known.get(shop)??{shop,use:'unknown',measured:[]})};
 }
 
-/** Asks the public AgentShopGuide API: one request per question, never a retry. Sends only the kind and country, or the host names. */
+/** The shop file, only when it is about the shop that was asked for, by its own name or by another name it answers to, and names no tool that was not in the question. */
+function guideAbout(shop:string,tools:readonly string[],body:string):Static<typeof guideReply>|undefined{
+  const reply=readGuide(body);
+  if(reply?.unrecognisedTools?.some(name=>!tools.includes(name)))return undefined;
+  return reply&&[reply.guide.shop,...reply.guide.aliases??[]].some(name=>name.replace(/^www\./,'')===shop)?reply:undefined;
+}
+
+/** Asks the public AgentShopGuide API: one request per question, never a retry. Sends only the kind and country, the host names, or one host name and the names of the agent's tools. */
 export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:ClientOptions):ShopGuideClient{
   const cache=new AnswerCache(now);
   async function ask<T extends object>(path:string,read:(body:string)=>T|undefined,signal?:AbortSignal):Promise<(T&{terms:typeof TERMS_NOTICE})|Failure>{
@@ -93,6 +102,7 @@ export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:Cli
     }
     if(http.status===429)return failed('limit_reached');
     if(http.status===400&&path.startsWith('shops?'))return failed('unknown_kind');
+    if(http.status===404&&path.startsWith('guide?')&&saysUnknownShop(http.body))return failed('unknown_shop');
     const reply=http.status===200?read(http.body):undefined;
     if(reply===undefined)return failed('no_answer');
     const answer={...reply,terms:TERMS_NOTICE} as const;
@@ -112,6 +122,12 @@ export function createClient({baseUrl,get,timeoutMs=TIMEOUT_MS,now=Date.now}:Cli
       try{
         const shops=shopsFrom(input);
         return await ask(`routes?shops=${shops.join(',')}`,body=>routesFor(shops,body),signal);
+      }catch(error){return explained(error);}
+    },
+    async guide(input,signal){
+      try{
+        const shop=shopFrom(input),tools=toolsFrom(input),names=tools.map(encodeURIComponent).join(',');
+        return await ask(`guide?shop=${shop}${names&&`&tools=${names}`}`,body=>guideAbout(shop,tools,body),signal);
       }catch(error){return explained(error);}
     },
   };

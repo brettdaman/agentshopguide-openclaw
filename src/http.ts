@@ -23,6 +23,6 @@ export async function guardedGet(address:string,signal:AbortSignal):Promise<Http
   const {response,release}=await fetchWithSsrFGuard({url:address,init:{headers:{accept:'application/json'}},signal,maxRedirects:0,
     auditContext:'agentshopguide',...(policy?{policy}:{})});
   try{
-    return {status:response.status,body:response.status===200?await readText(response):''};
+    return {status:response.status,body:[200,404].includes(response.status)?await readText(response):''};
   }finally{await release();}
 }

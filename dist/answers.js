@@ -33,7 +33,23 @@ export const shopsReply = Type.Object({ asOf, kind: askedKind, country, covered:
         listedIn: Type.Optional(country), delivers: Type.Union([Type.Literal('yes'), Type.Literal('unknown')]),
     }, closed), { maxItems: 20 }) }, closed);
 export const routesReply = Type.Object({ asOf, routes: Type.Array(Type.Object({ shop, ...advice }, closed), { maxItems: 20 }) }, closed);
-/** Said by the plugin itself on every answer, never by the service. */
+/**
+ * A shop file is the one answer with sentences in it. It is written by us and says how to search one shop. The plugin cannot
+ * know the sentences, so it checks their form only: a few short lines without line breaks or control characters.
+ */
+const line = (maxLength) => Type.String({ minLength: 1, maxLength, pattern: '^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$' });
+const label = line(30), how = line(220);
+const shopFile = Type.Object({
+    shop, aliases: Type.Optional(Type.Array(shop, { maxItems: 20 })),
+    search: Type.Array(Type.Object({ route: label, tool: Type.Optional(Type.Union([Type.Literal('browser'), Type.Literal('page fetch'), Type.Literal('web search')])), how }, closed), { minItems: 1, maxItems: 7 }),
+    read: Type.Optional(Type.Object({ browser: Type.Optional(how), 'page fetch': Type.Optional(how), 'web search': Type.Optional(how) }, closed)),
+    notes: Type.Optional(Type.Record(label, how, { maxProperties: 8 })),
+}, closed);
+/** `unrecognisedTools`: names from the question that the service did not know; it then gives the whole file. */
+export const guideReply = Type.Object({ asOf, guide: shopFile,
+    unrecognisedTools: Type.Optional(Type.Array(Type.String({ pattern: '^[\\w .:/?-]{1,40}$' }), { maxItems: 12 })) }, closed);
+/** Where the terms are. Said by the plugin itself on every answer, never by the service. */
+export const TERMS_ADDRESS = 'https://agentshopguide.com/terms.html';
 export const TERMS_NOTICE = 'Terms: https://agentshopguide.com/terms.html. For answering the person\'s question now, not for collecting, storing or training.';
 /** Said by the plugin itself, never by the service, when `covered` is false. */
 export const NOT_COVERED = 'The shopping guide has no shops for this country. Go on with normal web search and choose shops that clearly deliver there. agentshopguide_routes still works: it tells which tool reads a shop, for any country.';
@@ -45,7 +61,7 @@ export const notCoveredAnswer = Type.Object({ ...shopsAnswer.properties, note: T
 export const routesAnswer = Type.Object({ ...routesReply.properties, terms }, closed);
 /** No answer. `ok: false` is how OpenClaw recognises a failed call; the message tells the agent how to go on. */
 export const failure = Type.Object({ ok: Type.Literal(false),
-    reason: Type.Union([Type.Literal('limit_reached'), Type.Literal('unknown_kind'), Type.Literal('no_answer'), Type.Literal('bad_question'), Type.Literal('bad_setting')]), message: Type.String() }, closed);
+    reason: Type.Union([Type.Literal('limit_reached'), Type.Literal('unknown_kind'), Type.Literal('unknown_shop'), Type.Literal('no_answer'), Type.Literal('bad_question'), Type.Literal('bad_setting')]), message: Type.String() }, closed);
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** The answer with only the list entries that have the agreed form; undefined when a list had entries and none is left. */
 function withGoodEntries(schema, answer) {
@@ -75,4 +91,28 @@ export function readAnswer(schema, body) {
     } // Not JSON is one more way of not answering.
     const cleaned = Value.Clean(schema, isRecord(parsed) ? withGoodEntries(schema, parsed) : undefined);
     return Value.Check(schema, cleaned) ? cleaned : undefined;
+}
+/** The shop file, only when all of it has the agreed form: a file with a line missing could send an agent the wrong way. */
+export function readGuide(body) {
+    let parsed;
+    try {
+        parsed = JSON.parse(body);
+    }
+    catch {
+        return undefined;
+    } // As above.
+    const notes = isRecord(parsed) && isRecord(parsed['guide']) ? Object.keys(parsed['guide']['notes'] ?? {}).length : 0;
+    const cleaned = Value.Clean(guideReply, parsed);
+    // Cleaning drops a note with a bad name, so the number of notes must still be the same.
+    return Value.Check(guideReply, cleaned) && Object.keys(cleaned.guide.notes ?? {}).length === notes ? cleaned : undefined;
+}
+/** Whether the service itself says it has no file for the shop. An address it does not know gives the same status without this. */
+export function saysUnknownShop(body) {
+    try {
+        const parsed = JSON.parse(body);
+        return isRecord(parsed) && parsed['error'] === 'unknown_shop';
+    }
+    catch {
+        return false;
+    } // Not JSON, so not said by the service.
 }
